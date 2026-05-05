@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>이주비 이자 비교 계산기</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100vh;background:#f4f6fa;color:#111827;font-family:'Noto Sans KR',sans-serif}
+
+/* ── 공통 레이아웃 ── */
+.wrap{max-width:480px;margin:0 auto;padding:16px 16px 56px}
+.hdr{text-align:center;padding:28px 0 22px}
+.hdr .org{font-size:11px;color:#9ca3af;letter-spacing:2px;margin-bottom:7px}
+.hdr h1{font-size:23px;font-weight:900;color:#111827;letter-spacing:-.5px;line-height:1.3}
+.hdr .sub{font-size:13px;color:#6b7280;margin-top:4px}
+.pill{display:inline-flex;align-items:center;gap:7px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:999px;padding:6px 16px;font-size:12px;color:#1d4ed8;font-weight:500;margin-top:11px}
+.ldot{width:7px;height:7px;border-radius:50%;background:#22c55e;animation:blink 1.6s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ── 입력 폼 (calculator.html 스타일) ── */
+.card{background:#fff;border-radius:16px;border:1px solid #e5e7eb;padding:20px;margin-bottom:12px;box-shadow:0 1px 4px rgba(0,0,0,.04)}
+.card label{display:block;font-size:13px;font-weight:700;color:#374151;margin-bottom:9px}
+.hint-small{font-weight:400;color:#9ca3af;font-size:12px}
+.inp{width:100%;border:1.5px solid #d1d5db;border-radius:11px;padding:15px 16px;font-size:19px;font-family:'Noto Sans KR',sans-serif;color:#111827;outline:none;transition:.2s;appearance:none;-webkit-appearance:none}
+.inp:focus{border-color:#3b82f6;box-shadow:0 0 0 3px rgba(59,130,246,.12)}
+.inp::placeholder{color:#d1d5db;font-size:16px}
+.inp.err{border-color:#f43f5e;box-shadow:0 0 0 3px rgba(244,63,94,.1)}
+.err-msg{font-size:12px;color:#e11d48;margin-top:6px;font-weight:500;display:none}
+.err-msg.show{display:block}
+.main-btn{width:100%;background:#1d4ed8;color:#fff;border:none;border-radius:14px;padding:19px;font-size:18px;font-weight:700;font-family:'Noto Sans KR',sans-serif;cursor:pointer;margin-top:4px;letter-spacing:-.5px;box-shadow:0 4px 16px rgba(29,78,216,.3)}
+.main-btn:active{transform:scale(.98);box-shadow:none}
+
+/* ── 로딩 ── */
+.load-box{display:none;text-align:center;padding:60px 20px 50px}
+.spinner{width:50px;height:50px;border:4px solid #e5e7eb;border-top-color:#3b82f6;border-radius:50%;animation:spin .75s linear infinite;margin:0 auto 20px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ld-t{font-size:16px;font-weight:700;color:#111827;margin-bottom:4px}
+.ld-s{font-size:13px;color:#9ca3af;margin-bottom:20px}
+.lbar-wrap{background:#e5e7eb;border-radius:999px;height:7px;overflow:hidden}
+.lbar{height:100%;background:linear-gradient(90deg,#1d4ed8,#60a5fa);width:0%;transition:width .1s linear}
+.lpct{font-size:13px;color:#6b7280;margin-top:8px}
+
+/* ── 계산기 화면 ── */
+#calcBox{display:none}
+
+.calc-hdr{text-align:center;padding:2px 0 18px}
+.calc-hdr .cname{font-size:16px;font-weight:700;color:#111827;margin-bottom:2px}
+.calc-hdr .csub{font-size:13px;color:#6b7280}
+
+.calc-card{background:#fff;border-radius:16px;border:1px solid #e8e8e8;padding:20px;margin-bottom:12px}
+.calc-card-label{font-size:13px;font-weight:700;color:#374151;margin-bottom:14px}
+
+.date-badge{display:inline-flex;align-items:center;gap:5px;background:#fff7ed;border:1px solid #fed7aa;color:#c2410c;font-size:12px;font-weight:600;padding:4px 12px;border-radius:999px}
+.elapsed-text{font-size:12px;color:#9ca3af}
+.elapsed-text strong{color:#3b82f6}
+.meta-row{margin-top:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+
+.compare-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.option-card{background:#fff;border-radius:16px;border:2px solid #e8e8e8;padding:18px 16px;text-align:center}
+.option-card.blue{border-color:#dbeafe;background:#f0f6ff}
+.option-card.red{border-color:#fee2e2;background:#fff5f5}
+.option-tag{display:inline-block;font-size:11px;font-weight:700;padding:3px 10px;border-radius:999px;margin-bottom:10px}
+.option-card.blue .option-tag{background:#dbeafe;color:#1d4ed8}
+.option-card.red  .option-tag{background:#fee2e2;color:#b91c1c}
+.option-title{font-size:13px;font-weight:700;color:#222;margin-bottom:4px}
+.option-sub{font-size:11px;color:#9ca3af;margin-bottom:14px}
+.option-rate{font-size:34px;font-weight:900;letter-spacing:-1px;line-height:1;margin-bottom:14px}
+.option-card.blue .option-rate{color:#2563eb}
+.option-card.red  .option-rate{color:#dc2626}
+.option-divider{height:1px;background:rgba(0,0,0,.06);margin:10px 0}
+.option-stat{margin-bottom:10px}
+.option-stat:last-child{margin-bottom:0}
+.option-stat-label{font-size:11px;color:#9ca3af;margin-bottom:3px}
+.option-stat-value{font-size:14px;font-weight:700;color:#111827;word-break:keep-all}
+.option-stat-value.accent-blue{color:#2563eb;font-size:15px}
+.option-stat-value.accent-red{color:#dc2626;font-size:15px}
+
+.diff-card{background:#fff;border-radius:16px;border:1px solid #e8e8e8;padding:20px;margin-bottom:12px}
+.diff-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.diff-title{font-size:13px;font-weight:700;color:#374151}
+.diff-sub-title{font-size:11px;color:#9ca3af;margin-top:2px}
+.diff-badge{background:#fef3c7;border:1px solid #fcd34d;color:#92400e;font-size:11px;font-weight:700;padding:3px 10px;border-radius:999px}
+.diff-body{background:#fafafa;border-radius:10px;padding:16px;display:flex;justify-content:space-between;align-items:center}
+.diff-body .left-label{font-size:12px;color:#9ca3af}
+.diff-body .right-val{font-size:22px;font-weight:900;color:#ef4444;letter-spacing:-.5px}
+.diff-row2{display:flex;justify-content:space-between;margin-top:10px;font-size:12px;color:#9ca3af}
+.diff-row2 span:last-child{font-weight:700;color:#6b7280}
+
+
+.calc-btn{width:100%;background:#2563eb;color:#fff;border:none;border-radius:14px;padding:19px;font-size:18px;font-weight:700;font-family:'Noto Sans KR',sans-serif;cursor:pointer;margin-bottom:12px;letter-spacing:-.5px;box-shadow:0 4px 16px rgba(37,99,235,.3)}
+.calc-btn:active{transform:scale(.98);box-shadow:none}
+.chart-legend-row{display:flex;gap:14px;margin-bottom:14px;flex-wrap:wrap}
+.legend-item{display:flex;align-items:center;gap:6px;font-size:12px;color:#6b7280}
+.legend-dot{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+.chart-container{position:relative;width:100%;height:260px}
+.today-note{text-align:right;font-size:11px;color:#f59e0b;margin-top:8px;font-weight:600}
+.reset-btn{width:100%;border:1.5px solid #e5e7eb;border-radius:12px;padding:15px;font-size:15px;font-weight:700;font-family:'Noto Sans KR',sans-serif;color:#6b7280;background:#fff;cursor:pointer}
+.reset-btn:active{background:#f9fafb}
+
+.month-table{margin-top:4px}
+.month-row{display:grid;grid-template-columns:52px 1fr 1fr 1fr;align-items:center;padding:9px 4px;border-bottom:1px solid #f3f4f6;font-size:12px}
+.month-row:last-child{border-bottom:none}
+.month-row.header{font-size:11px;font-weight:700;color:#9ca3af;padding-bottom:6px;border-bottom:1.5px solid #e5e7eb}
+.month-row.today-row{background:#fff5f5;border-radius:8px;border-bottom:none;margin:2px 0;border:1px solid #fecdd3}
+.month-label{font-weight:700;color:#374151}
+.month-label.today-mark{color:#ef4444}
+.month-val{text-align:right;font-weight:600}
+@keyframes tickFlash{0%{transform:scale(1)}20%{transform:scale(1.07);color:#ef4444}100%{transform:scale(1)}}
+.tick-flash{animation:tickFlash .35s ease-out}
+.live-badge{display:inline-flex;align-items:center;gap:4px;font-size:9px;font-weight:700;color:#ef4444;background:#fff1f2;border:1px solid #fecdd3;border-radius:999px;padding:1px 6px;margin-left:4px;vertical-align:middle}
+.live-dot{width:5px;height:5px;border-radius:50%;background:#ef4444;animation:blink .8s infinite}
+.tick-cell{display:flex;flex-direction:column;align-items:flex-end}
+.tick-rate{font-size:9px;color:#f87171;margin-top:1px}
+.month-val.blue{color:#2563eb}
+.month-val.red{color:#dc2626}
+.month-val.diff{color:#6b7280}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ── 입력 폼 ── -->
+  <div id="formBox">
+    <div class="hdr">
+      <div class="org">상대원2구역 주택재개발정비사업조합</div>
+      <h1>이주비 이자 비교 계산기</h1>
+      <div class="sub">제1·2금융권 전환 시 이자 부담 비교</div>
+    </div>
+    <div class="card">
+      <label>이름</label>
+      <input class="inp" type="text" id="iName" placeholder="홍길동" maxlength="10" autocomplete="name">
+    </div>
+    <div class="card">
+      <label>지번 <span class="hint-small">(예: 1234 또는 1234-1)</span></label>
+      <input class="inp" type="text" id="iAddress" placeholder="1234 또는 1234-1" autocomplete="off" inputmode="text">
+      <div class="err-msg" id="addrErr">⚠ 지번을 올바르게 입력해 주세요. (예: 1234 또는 1234-1)</div>
+    </div>
+    <button class="main-btn" onclick="startCalc()">이자 비교 계산하기 →</button>
+  </div>
+
+  <!-- ── 로딩 화면 ── -->
+  <div class="load-box" id="loadBox">
+    <div class="spinner"></div>
+    <div class="ld-t">이자 데이터를 계산하는 중...</div>
+    <div class="ld-s">기산일 기준 누적 이자를 불러오고 있습니다</div>
+    <div class="lbar-wrap"><div class="lbar" id="lbar"></div></div>
+    <div class="lpct" id="lpct">0%</div>
+  </div>
+
+  <!-- ── 계산기 화면 ── -->
+  <div id="calcBox">
+    <div class="hdr" style="padding-bottom:8px">
+      <div class="org">상대원2구역 주택재개발정비사업조합</div>
+      <h1>이주비 이자 비교 계산기</h1>
+    </div>
+    <div class="calc-hdr">
+      <div class="cname" id="cUserName"></div>
+      <div class="csub">제1·2금융권 이자 부담 비교</div>
+    </div>
+
+
+    <div class="compare-row">
+      <div class="option-card blue">
+        <div class="option-tag">기존 유지</div>
+        <div class="option-title">제1금융권</div>
+        <div class="option-sub">HUG 보증</div>
+        <div class="option-rate">5%</div>
+        <div class="option-divider"></div>
+        <div class="option-stat">
+          <div class="option-stat-label">월 이자</div>
+          <div class="option-stat-value" id="blue-monthly">—</div>
+        </div>
+      </div>
+      <div class="option-card red">
+        <div class="option-tag">변경 조건</div>
+        <div class="option-title">제2금융권</div>
+        <div class="option-sub">HUG 미보증</div>
+        <div class="option-rate">10%</div>
+        <div class="option-divider"></div>
+        <div class="option-stat">
+          <div class="option-stat-label">월 이자</div>
+          <div class="option-stat-value" id="red-monthly">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="calc-card">
+      <div class="calc-card-label">월별 이자 내역서</div>
+      <div class="month-table">
+        <div class="month-row header">
+          <div>월</div>
+          <div style="text-align:right">제1금융권<br>5%</div>
+          <div style="text-align:right">제2금융권<br>10%</div>
+          <div style="text-align:right">차이</div>
+        </div>
+        <div id="monthlyRows"></div>
+      </div>
+    </div>
+
+    <div class="diff-card">
+      <div class="diff-header">
+        <div>
+          <div class="diff-title">제2금융권 전환 시 추가 부담</div>
+          </div>
+        <div class="diff-badge">⚠ 주의</div>
+      </div>
+      <div class="diff-row2"><span>월 추가 부담</span><span id="diff-monthly">—</span></div>
+      <div class="diff-row2"><span>연간 추가 부담 (예상)</span><span id="diff-annual">—</span></div>
+    </div>
+
+    <div class="calc-card">
+      <div class="calc-card-label">누적 이자 추이 (24개월)</div>
+      <div class="chart-legend-row">
+        <div class="legend-item"><div class="legend-dot" style="background:#2563eb"></div>제1금융권 5%</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#dc2626"></div>제2금융권 10%</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#f59e0b;border-radius:50%"></div>차액</div>
+      </div>
+      <div class="chart-container"><canvas id="interestChart"></canvas></div>
+      <div class="today-note" id="todayNote"></div>
+    </div>
+
+    <button class="reset-btn" onclick="resetCalc()">← 다시 입력하기</button>
+  </div>
+
+</div>
+
+
+<script>
+const START = new Date('2026-03-13');
+const RATE1 = 0.05;
+const RATE2 = 0.10;
+
+function daysBetween(a, b) {
+  return Math.floor((b - a) / 86400000);
+}
+
+function calcInterest(p, r, d) {
+  return p * r * (d / 365);
+}
+
+function fmt(n) {
+  if (n === null || n === undefined || isNaN(n)) return '—';
+  const sign = n < 0 ? '-' : '';
+  const abs = Math.abs(n);
+  if (abs >= 100000000) return sign + (abs / 100000000).toFixed(2) + '억원';
+  if (abs >= 10000) return sign + Math.round(abs / 10000).toLocaleString('ko-KR') + '만원';
+  return sign + Math.round(abs).toLocaleString('ko-KR') + '원';
+}
+
+
+/* ── 폼 → 비밀번호 모달 ── */
+function startCalc() {
+  var name = document.getElementById('iName').value.trim();
+  var address = document.getElementById('iAddress').value.trim();
+  if (!name) { alert('이름을 입력해 주세요.'); return; }
+  if (!address) {
+    var ai = document.getElementById('iAddress');
+    ai.classList.add('err');
+    document.getElementById('addrErr').classList.add('show');
+    ai.focus(); return;
+  }
+  showCalc();
+}
+
+var INTEREST_URL = 'https://script.google.com/macros/s/AKfycbyNfZmnqzOWNUSjil6PjMPHHsEVft6QyASMujW3MtleaarGomMp3jnQExZrSb2wglcm/exec';
+
+/* ── 로딩바 ── */
+var loadIv = null;
+function startBar() {
+  var pct = 0, bar = document.getElementById('lbar'), lp = document.getElementById('lpct');
+  bar.style.width = '0%'; lp.textContent = '0%';
+  loadIv = setInterval(function() {
+    pct = Math.min(pct + Math.random() * 8 + 1, 90);
+    bar.style.width = pct.toFixed(0) + '%'; lp.textContent = pct.toFixed(0) + '%';
+  }, 150);
+}
+function finishBar(cb) {
+  clearInterval(loadIv);
+  document.getElementById('lbar').style.width = '100%';
+  document.getElementById('lpct').textContent = '100%';
+  setTimeout(cb, 350);
+}
+
+/* ── 폼 숨기고 로딩 → API 호출 → 계산기 보이기 ── */
+function showCalc() {
+  var name = document.getElementById('iName').value.trim();
+  var address = document.getElementById('iAddress').value.trim();
+  document.getElementById('iAddress').classList.remove('err');
+  document.getElementById('addrErr').classList.remove('show');
+  document.getElementById('formBox').style.display = 'none';
+  document.getElementById('loadBox').style.display = 'block';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  startBar();
+
+  var url = INTEREST_URL + '?name=' + encodeURIComponent(name) + '&address=' + encodeURIComponent(address);
+  fetch(url)
+    .then(function(res) {
+      if (!res.ok) throw new Error('서버 오류: ' + res.status);
+      return res.json();
+    })
+    .then(function(data) {
+      console.log('API 응답:', JSON.stringify(data));
+      finishBar(function() {
+        document.getElementById('loadBox').style.display = 'none';
+        if (!data || data.error) {
+          showError(data && data.error ? data.error : '해당 지번의 조합원 정보를 찾을 수 없습니다.');
+          return;
+        }
+        var raw = typeof data.original === 'string'
+          ? parseFloat(data.original.replace(/[^0-9.]/g, ''))
+          : data.original;
+        var principal = Math.floor((raw * 0.5) / 1000000) * 1000000;
+        console.log('원금 값 (원본→변환):', raw, '→', principal);
+        document.getElementById('cUserName').innerHTML = '<strong>' + (data.name || name) + '</strong>님 · ' + address + '번지';
+        document.getElementById('calcBox').style.display = 'block';
+        render(principal);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    })
+    .catch(function(err) {
+      console.log('fetch 에러:', err.message);
+      finishBar(function() {
+        document.getElementById('loadBox').style.display = 'none';
+        showError('데이터를 불러오는 중 오류가 발생했습니다.\n(' + err.message + ')');
+      });
+    });
+}
+
+function showError(msg) {
+  document.getElementById('formBox').style.display = '';
+  var ai = document.getElementById('iAddress');
+  ai.classList.add('err');
+  var errEl = document.getElementById('addrErr');
+  errEl.textContent = '⚠ ' + msg;
+  errEl.classList.add('show');
+}
+
+/* ── 계산 ── */
+function render(principal) {
+  if (!principal || isNaN(principal) || principal <= 0) return;
+
+  var monthly1 = principal * RATE1 / 12;
+  var monthly2 = principal * RATE2 / 12;
+
+  document.getElementById('blue-monthly').textContent = fmt(monthly1);
+  document.getElementById('red-monthly').textContent = fmt(monthly2);
+  document.getElementById('diff-monthly').textContent = '+' + fmt(monthly2 - monthly1);
+  document.getElementById('diff-annual').textContent = '+' + fmt(principal * (RATE2 - RATE1));
+
+  buildChart(principal);
+  buildMonthlyTable(principal);
+}
+
+let chart = null;
+function buildChart(principal) {
+  var labels = [], d1 = [], d2 = [], diff = [];
+  var today = new Date();
+
+  for (var m = 0; m <= 24; m++) {
+    var d = new Date(2026, 2 + m, 13); /* 매월 13일 */
+    var days = Math.max(0, daysBetween(START, d));
+    var i1 = calcInterest(principal, RATE1, days);
+    var i2 = calcInterest(principal, RATE2, days);
+    var yr = d.getFullYear(), mo = d.getMonth() + 1;
+    labels.push((yr === 2026 ? '' : (yr - 2000) + '년 ') + mo + '/' + '13');
+    d1.push(Math.round(i1));
+    d2.push(Math.round(i2));
+    diff.push(Math.round(i2 - i1));
+  }
+
+  var todayLabel = (today.getFullYear() === 2026 ? '' : (today.getFullYear() - 2000) + '년 ') + (today.getMonth() + 1) + '월';
+  var todayIdx = labels.indexOf(todayLabel);
+  document.getElementById('todayNote').textContent = todayIdx >= 0 ? '▲ 현재: ' + todayLabel : '';
+
+  if (chart) chart.destroy();
+  chart = new Chart(document.getElementById('interestChart'), {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [
+        { label: '제1금융권 5%', data: d1, borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,.06)', borderWidth: 2, pointRadius: 2.5, pointBackgroundColor: '#2563eb', fill: false, tension: 0.4 },
+        { label: '제2금융권 10%', data: d2, borderColor: '#dc2626', backgroundColor: 'rgba(220,38,38,.06)', borderWidth: 2, pointRadius: 2.5, pointBackgroundColor: '#dc2626', fill: false, tension: 0.4 },
+        { label: '차액', data: diff, borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,.06)', borderWidth: 1.5, borderDash: [3,3], pointRadius: 2, pointBackgroundColor: '#f59e0b', fill: false, tension: 0.4 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#fff', borderColor: '#e5e7eb', borderWidth: 1,
+          titleColor: '#374151', bodyColor: '#374151', padding: 10,
+          callbacks: { label: function(ctx){ return ' ' + ctx.dataset.label + ': ' + Math.round(ctx.parsed.y).toLocaleString('ko-KR') + '원'; } }
+        }
+      },
+      scales: {
+        x: { ticks: { color: '#9ca3af', font: { family: 'Noto Sans KR', size: 10 }, maxRotation: 45, autoSkip: true, maxTicksLimit: 9 }, grid: { color: 'rgba(0,0,0,.04)' }, border: { color: 'rgba(0,0,0,.08)' } },
+        y: { ticks: { color: '#9ca3af', font: { family: 'Noto Sans KR', size: 10 }, callback: function(v){ if(v>=100000000) return (v/100000000).toFixed(1)+'억'; if(v>=10000) return (v/10000).toFixed(0)+'만'; return v.toLocaleString('ko-KR'); } }, grid: { color: 'rgba(0,0,0,.04)' }, border: { color: 'rgba(0,0,0,.08)' } }
+      }
+    }
+  });
+}
+
+function buildMonthlyTable(principal) {
+  var container = document.getElementById('monthlyRows');
+  container.innerHTML = '';
+  var today = new Date();
+
+  /* 4월부터 시작 — 각 행은 전월 13일 ~ 당월 13일 */
+  var cur = new Date(2026, 3, 1); /* 2026-04-01 (4월부터) */
+  while (true) {
+    var yr = cur.getFullYear();
+    var mo = cur.getMonth() + 1;
+
+    var from = new Date(yr, mo - 2, 13); /* 전월 13일 */
+    var to   = new Date(yr, mo - 1, 13); /* 당월 13일 */
+
+    /* 기간 시작이 오늘을 넘으면 종료 */
+    if (from >= today) break;
+
+    /* 당월 13일이 오늘 이후면 오늘까지만 */
+    var isCurrent = (to > today);
+    if (isCurrent) to = today;
+
+    var days = Math.max(0, daysBetween(from, to));
+    var i1   = principal * RATE1 * (days / 365);
+    var i2   = principal * RATE2 * (days / 365);
+
+    var label = (yr === 2026 ? '' : (yr - 2000) + '년 ') + mo + '월';
+
+    var row = document.createElement('div');
+    row.className = 'month-row' + (isCurrent ? ' today-row' : '');
+
+    if (isCurrent) {
+      row.innerHTML =
+        '<div class="month-label today-mark">▲ ' + label + '<span class="live-badge"><span class="live-dot"></span>LIVE</span></div>' +
+        '<div class="tick-cell month-val blue"><span id="tick-i1">' + fmtExact(i1) + '</span><span class="tick-rate" id="tick-rate1"></span></div>' +
+        '<div class="tick-cell month-val red"><span id="tick-i2">' + fmtExact(i2) + '</span><span class="tick-rate" id="tick-rate2"></span></div>' +
+        '<div class="tick-cell month-val diff"><span id="tick-diff">+' + fmtExact(i2 - i1) + '</span></div>';
+      startTicker(principal, from);
+    } else {
+      row.innerHTML =
+        '<div class="month-label">' + label + '</div>' +
+        '<div class="month-val blue">' + fmt(i1) + '</div>' +
+        '<div class="month-val red">'  + fmt(i2) + '</div>' +
+        '<div class="month-val diff">+' + fmt(i2 - i1) + '</div>';
+    }
+
+    container.appendChild(row);
+    cur.setMonth(cur.getMonth() + 1);
+  }
+}
+
+/* 0.001원 단위까지 표시 (티커 전용) */
+function fmtExact(n) {
+  var abs = Math.abs(n);
+  var man = Math.floor(abs / 10000);
+  var won = (abs % 10000).toFixed(3);
+  if (man > 0) return man.toLocaleString('ko-KR') + '만 ' + won + '원';
+  return won + '원';
+}
+
+var tickerIv = null;
+var prevI1 = null, prevI2 = null;
+
+function flash(el) {
+  if (!el) return;
+  el.classList.remove('tick-flash');
+  void el.offsetWidth;
+  el.classList.add('tick-flash');
+}
+
+function startTicker(principal, from) {
+  if (tickerIv) clearInterval(tickerIv);
+  prevI1 = null; prevI2 = null;
+
+  /* 초당 증가액 */
+  var perSec1 = principal * RATE1 / 365 / 86400;
+  var perSec2 = principal * RATE2 / 365 / 86400;
+  var r1 = document.getElementById('tick-rate1');
+  var r2 = document.getElementById('tick-rate2');
+  if (r1) r1.textContent = '+' + perSec1.toFixed(4) + '원/초';
+  if (r2) r2.textContent = '+' + perSec2.toFixed(4) + '원/초';
+
+  function update() {
+    var now  = new Date();
+    var ms   = Math.max(0, now - from);
+    var days = ms / 86400000;
+    var i1 = principal * RATE1 * (days / 365);
+    var i2 = principal * RATE2 * (days / 365);
+
+    var el1 = document.getElementById('tick-i1');
+    var el2 = document.getElementById('tick-i2');
+    var eld = document.getElementById('tick-diff');
+
+    if (el1) el1.textContent = fmtExact(i1);
+    if (el2) el2.textContent = fmtExact(i2);
+    if (eld) eld.textContent = '+' + fmtExact(i2 - i1);
+  }
+  update();
+  tickerIv = setInterval(update, 100);
+}
+
+/* ── 초기화 ── */
+function resetCalc() {
+  if (tickerIv) { clearInterval(tickerIv); tickerIv = null; }
+  if (chart) { chart.destroy(); chart = null; }
+  document.getElementById('calcBox').style.display = 'none';
+  document.getElementById('formBox').style.display = '';
+  ['blue-monthly','red-monthly','diff-monthly','diff-annual'].forEach(function(id){
+    document.getElementById(id).textContent = '—';
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+</script>
+</body>
+</html>
